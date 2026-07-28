@@ -1,74 +1,98 @@
 import { useState } from "react";
-import { registerUser } from "../services/authService";
+import { Link, useNavigate } from "react-router-dom";
+
+import { useAuth } from "../context/AuthContext";
+import { parseApiError } from "../lib/errors";
+import TextField from "../components/ui/TextField";
+import Button from "../components/ui/Button";
+import Alert from "../components/ui/Alert";
+import AuthLayout from "../components/layout/AuthLayout";
 
 function Register() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const { register } = useAuth();
+  const navigate = useNavigate();
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setFormError("");
+    setFieldErrors({});
+    setIsSubmitting(true);
 
     try {
-      const response = await registerUser({
-        name,
-        email,
-        password,
+      await register({ name, email, password });
+      navigate("/login", {
+        replace: true,
+        state: { message: "Account created. Please sign in." },
       });
-
-      console.log(response);
     } catch (error) {
-      console.error(error.response?.data || error.message);
+      const parsed = parseApiError(error);
+      setFieldErrors(parsed.fieldErrors);
+      setFormError(parsed.message);
+    } finally {
+      setIsSubmitting(false);
     }
-  };
+  }
 
   return (
-    <div>
-      <h1>Register</h1>
+    <AuthLayout
+      title="Create your account"
+      subtitle="Store and manage your credentials securely."
+      footer={
+        <>
+          Already have an account? <Link to="/login">Sign in</Link>
+        </>
+      }
+    >
+      {formError && <Alert variant="error">{formError}</Alert>}
 
-      <form onSubmit={handleSubmit}>
-        <div>
-          <label>Name</label>
-          <br />
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-          />
-        </div>
+      <form className="auth-form" onSubmit={handleSubmit} noValidate>
+        <TextField
+          label="Full name"
+          type="text"
+          autoComplete="name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          error={fieldErrors.name}
+          required
+        />
 
-        <br />
+        <TextField
+          label="Email address"
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          error={fieldErrors.email}
+          required
+        />
 
-        <div>
-          <label>Email</label>
-          <br />
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-        </div>
+        <TextField
+          label="Password"
+          type="password"
+          autoComplete="new-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          error={fieldErrors.password}
+          required
+          minLength={8}
+        />
 
-        <br />
-
-        <div>
-          <label>Password</label>
-          <br />
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </div>
-
-        <br />
-
-        <button type="submit">Register</button>
+        <Button
+          type="submit"
+          className="auth-submit"
+          isLoading={isSubmitting}
+        >
+          Create account
+        </Button>
       </form>
-    </div>
+    </AuthLayout>
   );
 }
 
